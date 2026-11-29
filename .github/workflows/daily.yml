@@ -16,7 +16,8 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # Allows waiting for TibiaData's cache to refresh after the 10:00 server save.
+    timeout-minutes: 130
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,4 +28,5 @@ jobs:
       - name: Post Tibia Daily
         run: node daily.mjs
         env:
+          TZ: Europe/Warsaw
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}

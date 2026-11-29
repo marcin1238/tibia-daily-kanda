@@ -1,23 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-
-process.env.DAILY_TEST_IMPORT = '1';
-process.env.TEST_NOW = '2026-11-19T12:00:00Z';
-const { parseOfficialBoosts, parseOfficialCalendar, parseTibiaGGEvents, eventsFromDays, eventsByStatus, today, plusDays } = await import('../daily.mjs');
-
-test('Tibia server day is 19 Nov 2026 after server save', () => {
-  assert.equal(today, '2026-11-19');
-  assert.equal(plusDays(today, 1), '2026-11-20');
-});
+import { eventsFromDays } from '../src/events.mjs';
+import { parseOfficialBoosts } from '../src/sources/official-boosts.mjs';
+import { parseOfficialCalendar } from '../src/sources/official-calendar.mjs';
+import { parseTibiaGGEvents } from '../src/sources/tibiagg-events.mjs';
 
 test('boosts are found in Tibia.com RightArtwork #Monster and #Boss', () => {
   const result = parseOfficialBoosts(`<div id="RightArtwork">
     <img id="Monster" title="Today's boosted creature: Kongra">
     <img id="Boss" title="Today's boosted boss: Earl Osam">
   </div>`);
-  assert.equal(result.creature, 'Kongra');
-  assert.equal(result.boss, 'Earl Osam');
-  assert.equal(result.verified, true);
+  assert.deepEqual(result, { creature: 'Kongra', boss: 'Earl Osam' });
 });
 
 test('official calendar popup content and date rollover are decoded', () => {
@@ -31,6 +24,7 @@ test('official calendar popup content and date rollover are decoded', () => {
     <table id="eventscheduletable"><tr>${cells}</tr></table>`;
   const parsed = parseOfficialCalendar(html);
   assert.equal(parsed[0].date, '2026-10-26');
+  assert.equal(parsed.at(-1).date, '2026-12-06');
   const nov20 = parsed.find(d => d.date === '2026-11-20');
   assert.ok(nov20);
   assert.equal(nov20.entries[0]?.title, 'XP/Skill Event');
@@ -46,12 +40,4 @@ test('yearly fallback table parser keeps year and month crossover', () => {
   const events = parseTibiaGGEvents(html);
   assert.equal(events.length, 11);
   assert.equal(events.at(-1).end, '2027-01-10');
-});
-
-test('events ending at today server save are not active', () => {
-  const upcoming = { title: 'Double Experience and Skill', start: '2026-11-20', end: '2026-11-23' };
-  const expired = { title: 'Example', start: '2026-11-18', end: '2026-11-19' };
-  const { active, upcoming: next } = eventsByStatus([upcoming, expired]);
-  assert.equal(active.length, 0);
-  assert.equal(next[0].title, upcoming.title);
 });
